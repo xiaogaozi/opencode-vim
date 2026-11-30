@@ -88,8 +88,9 @@ are not listed.
 
 While the popup is visible, `↑`/`↓` (or `<C-n>`/`<C-p>`) move the highlight
 and `Enter` runs the highlighted mapping; the alphabetically first entry starts
-highlighted. Typing the next keys still narrows the list or runs a mapping as
-usual, and `Esc` cancels.
+highlighted. When the candidates exceed the visible rows (at most ten), the list
+scrolls with the selection. Typing the next keys still narrows the list or runs
+a mapping as usual, and `Esc` cancels.
 
 While `whichKey` is enabled, a pending editing mapping no longer times out: it
 stays open until the next key. An unmatched key still falls through to the

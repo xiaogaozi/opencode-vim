@@ -185,7 +185,7 @@ describe("which-key popup", () => {
     panel.dispose()
   })
 
-  test("caps selection at the displayed rows", async () => {
+  test("scrolls the list to keep the selection visible", async () => {
     const many: Record<string, readonly string[]> = {}
     for (let index = 0; index < 14; index++) {
       many[`<C-g>k${index.toString(36)}`] = ["insert", `text:m${index}`, "submit"]
@@ -195,10 +195,35 @@ describe("which-key popup", () => {
 
     fixture.mockInput.pressKey("g", { ctrl: true })
     await fixture.renderOnce()
-    expect(fixture.captureCharFrame()).toContain("… +5 more")
+    const initial = fixture.captureCharFrame()
+    const initialLines = initial.split("\n")
+    // 14 candidates in 10 visible rows: later rows are below the window.
+    expect(initial).toContain("m9")
+    expect(initialLines.some((line) => line.startsWith("┃ ka"))).toBe(false)
+    expect(initial).not.toContain("m13")
+    expect(initialLines.some((line) => line.startsWith("┃ ↑ "))).toBe(false)
+    expect(initialLines.some((line) => line.startsWith("┃ ↓ "))).toBe(false)
 
     for (let index = 0; index < 20; index++) panel.move(1)
-    expect(panel.selection()?.sequence).toBe("<C-g>k8")
+    expect(panel.selection()?.sequence).toBe("<C-g>kd")
+    await fixture.renderOnce()
+    const scrolled = fixture.captureCharFrame()
+    const lines = scrolled.split("\n")
+    // Scrolled to the end: the window moved and still draws no scroll rows.
+    expect(lines.some((line) => line.startsWith("┃ k4"))).toBe(true)
+    expect(lines.some((line) => line.startsWith("┃ k3"))).toBe(false)
+    expect(lines.some((line) => line.startsWith("┃ kd"))).toBe(true)
+    expect(lines.some((line) => line.startsWith("┃ ↑ "))).toBe(false)
+    expect(lines.some((line) => line.startsWith("┃ ↓ "))).toBe(false)
+    const lastVisible = lines.findIndex((line) => line.startsWith("┃ kd"))
+    expect(lines[lastVisible + 1].replaceAll("┃", "").trim()).toBe("")
+    expect(lines[lastVisible + 2]).toContain("Enter 执行")
+    expect(rowBackground("m13")?.equals(theme.selected.background)).toBe(true)
+
+    const target = panel.selection()
+    expect(fixture.execute(target!.sequence)).toBe(true)
+    await fixture.renderOnce()
+    expect(fixture.input.plainText).toBe("m13")
 
     panel.dispose()
   })

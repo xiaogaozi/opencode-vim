@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import { createVimConfig } from "../../src/vim/config"
 import type { VimMappedAction } from "../../src/vim/config"
-import { describeMappedAction, truncateToWidth, whichKeyOptions } from "../../src/vim/which-key"
+import { describeMappedAction, truncateToWidth, whichKeyOptions, windowOffset } from "../../src/vim/which-key"
 
 const keymaps: Record<string, VimMappedAction> = {
   "<C-g>nb": [
@@ -113,5 +113,22 @@ describe("which-key configuration", () => {
   test("is disabled unless configured", () => {
     expect(createVimConfig({}).whichKey).toEqual({ enabled: false })
     expect(createVimConfig({ whichKey: { enabled: true } }).whichKey).toEqual({ enabled: true })
+  })
+})
+
+describe("which-key scrolling", () => {
+  test("keeps the selection inside the window", () => {
+    // Moving down past the last visible row scrolls by one.
+    expect(windowOffset(0, 10, 10, 14)).toBe(1)
+    expect(windowOffset(0, 13, 10, 14)).toBe(4)
+    // Moving up past the first visible row scrolls up.
+    expect(windowOffset(4, 3, 10, 14)).toBe(3)
+    // A window that already shows everything never scrolls.
+    expect(windowOffset(0, 3, 10, 4)).toBe(0)
+  })
+
+  test("clamps a stale offset to the list", () => {
+    expect(windowOffset(9, 13, 10, 14)).toBe(4)
+    expect(windowOffset(5, 0, 10, 14)).toBe(0)
   })
 })
