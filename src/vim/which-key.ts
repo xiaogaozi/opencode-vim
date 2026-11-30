@@ -166,12 +166,13 @@ export type WhichKeyIntent = "up" | "down" | "run"
 /** Draws the pending keymap candidates above the focused editor. */
 export function createWhichKeyPanel(input: WhichKeyPanelInput) {
   let selected = 0
+  let offset = 0
   let signature = ""
 
   const draw: Parameters<CliRenderer["addPostProcessFn"]>[0] = (buffer) => {
     const state = current()
     if (!state) return
-    render(buffer, state.options, state.pending, selected, input)
+    render(buffer, state.options, state.pending, selected, offset, input)
   }
   input.renderer.addPostProcessFn(draw)
 
@@ -185,9 +186,10 @@ export function createWhichKeyPanel(input: WhichKeyPanelInput) {
     if (next !== signature) {
       signature = next
       selected = 0
+      offset = 0
     }
-    // Only the rows the popup can display are selectable.
-    selected = Math.max(0, Math.min(selected, popupLayout(input, options.length).visible - 1))
+    selected = Math.max(0, Math.min(selected, options.length - 1))
+    offset = windowOffset(offset, selected, popupLayout(input, options.length), options.length)
     return { pending, options }
   }
 
@@ -204,14 +206,14 @@ export function createWhichKeyPanel(input: WhichKeyPanelInput) {
     },
     /** Whether the popup has candidates to show right now. */
     visible: () => current() !== undefined,
-    /** Moves the highlighted candidate; stops at either end. */
+    /** Moves the highlighted candidate; scrolls the window to keep it visible. */
     move(delta: number) {
       const state = current()
       if (!state) return false
-      const max = popupLayout(input, state.options.length).visible - 1
-      const next = Math.max(0, Math.min(selected + delta, max))
+      const next = Math.max(0, Math.min(selected + delta, state.options.length - 1))
       if (next === selected) return false
       selected = next
+      offset = windowOffset(offset, selected, popupLayout(input, state.options.length), state.options.length)
       input.renderer.requestRender()
       return true
     },
@@ -228,11 +230,18 @@ export function createWhichKeyPanel(input: WhichKeyPanelInput) {
   }
 }
 
+/** Keeps the selected row inside a window of `visible` rows. */
+export function windowOffset(current: number, selected: number, visible: number, count: number) {
+  const maximum = Math.max(0, count - visible)
+  let offset = Math.max(0, Math.min(current, maximum))
+  if (selected < offset) offset = selected
+  else if (selected >= offset + visible) offset = selected - visible + 1
+  return Math.max(0, Math.min(offset, maximum))
+}
+
 /** Option rows to show, reserving the separator and hint rows. */
 function popupLayout(input: WhichKeyPanelInput, count: number) {
-  const budget = Math.max(1, Math.min(MAX_ROWS, input.renderer.height - 2))
-  if (count <= budget) return { visible: count, more: false }
-  return { visible: Math.max(1, budget - 1), more: true }
+  return Math.max(1, Math.min(count, MAX_ROWS, input.renderer.height - 2))
 }
 
 function render(
@@ -240,6 +249,7 @@ function render(
   options: WhichKeyOption[],
   pending: WhichKeyPending,
   selected: number,
+  offset: number,
   input: WhichKeyPanelInput,
 ) {
   const method = input.renderer.widthMethod
@@ -249,9 +259,8 @@ function render(
   const textX = left + 2
   const textWidth = Math.max(0, width - (textX - left) - 1)
   const keyWidth = Math.max(...options.map((option) => displayWidth(option.keys, method)))
-  const { visible, more } = popupLayout(input, options.length)
-  const contentRows = visible + (more ? 1 : 0)
-  const height = contentRows + 2
+  const visible = popupLayout(input, options.length)
+  const height = visible + 2
   const top = clamp(anchor.y - height, 0, Math.max(0, buffer.height - height))
   const colors = input.theme
 
@@ -262,24 +271,16 @@ function render(
     buffer.drawText(BORDER, left + width - 1, y, colors.border)
   }
 
-  for (let index = 0; index < contentRows; index++) {
+  for (let index = 0; index < visible; index++) {
     const y = top + index
-    if (index < visible) {
-      drawOption(buffer, options[index], left, y, width, keyWidth, index === selected, method, colors)
-      if (index === selected) buffer.drawText(BORDER, left, y, colors.accent)
-    } else {
-      buffer.drawText(
-        truncateToWidth(`… +${options.length - visible} more`, textWidth, method),
-        textX,
-        y,
-        colors.muted,
-        colors.surface,
-      )
-    }
+    const option = options[offset + index]
+    const highlighted = offset + index === selected
+    drawOption(buffer, option, left, y, width, keyWidth, highlighted, method, colors)
+    if (highlighted) buffer.drawText(BORDER, left, y, colors.accent)
   }
 
   // A blank row separates the candidates from the key hints below them.
-  drawHint(buffer, hintParts(pending), textX, textWidth, top + contentRows + 1, method, colors)
+  drawHint(buffer, hintParts(pending), textX, textWidth, top + visible + 1, method, colors)
 }
 
 function drawOption(
