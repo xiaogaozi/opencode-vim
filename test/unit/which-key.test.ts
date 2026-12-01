@@ -111,8 +111,15 @@ describe("which-key configuration", () => {
   })
 
   test("is disabled unless configured", () => {
-    expect(createVimConfig({}).whichKey).toEqual({ enabled: false })
-    expect(createVimConfig({ whichKey: { enabled: true } }).whichKey).toEqual({ enabled: true })
+    expect(createVimConfig({}).whichKey).toEqual({ enabled: false, maxRows: 10 })
+    expect(createVimConfig({ whichKey: { enabled: true } }).whichKey).toEqual({ enabled: true, maxRows: 10 })
+  })
+
+  test("reads maxRows as a positive integer", () => {
+    expect(createVimConfig({ whichKey: { enabled: true, maxRows: 3 } }).whichKey.maxRows).toBe(3)
+    expect(createVimConfig({ whichKey: { enabled: true, maxRows: 0 } }).whichKey.maxRows).toBe(10)
+    expect(createVimConfig({ whichKey: { enabled: true, maxRows: 2.5 } }).whichKey.maxRows).toBe(10)
+    expect(createVimConfig({ whichKey: { enabled: true, maxRows: "5" } }).whichKey.maxRows).toBe(10)
   })
 })
 

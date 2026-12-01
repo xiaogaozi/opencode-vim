@@ -228,6 +228,35 @@ describe("which-key popup", () => {
     panel.dispose()
   })
 
+  test("limits the visible rows with maxRows", async () => {
+    const many: Record<string, readonly string[]> = {}
+    for (let index = 0; index < 6; index++) {
+      many[`<C-g>k${index.toString(36)}`] = ["insert", `text:m${index}`, "submit"]
+    }
+    fixture = await createFixture("", {
+      defaultMode: "normal",
+      keymaps: { normal: many },
+      whichKey: { enabled: true, maxRows: 3 },
+    })
+    const panel = createPanel()
+
+    fixture.mockInput.pressKey("g", { ctrl: true })
+    await fixture.renderOnce()
+    const initial = fixture.captureCharFrame()
+    expect(initial).toContain("m2")
+    expect(initial).not.toContain("m3")
+
+    for (let index = 0; index < 10; index++) panel.move(1)
+    expect(panel.selection()?.sequence).toBe("<C-g>k5")
+    await fixture.renderOnce()
+    const scrolled = fixture.captureCharFrame()
+    expect(scrolled).toContain("m5")
+    expect(scrolled).not.toContain("m2")
+    expect(scrolled).not.toContain("┃ ↑ ")
+
+    panel.dispose()
+  })
+
   test("does not draw or own keys when the feature is disabled", async () => {
     fixture = await createFixture("", {
       defaultMode: "normal",

@@ -17,6 +17,12 @@ export type VimCursorStyle = {
 
 export type VimWhichKey = {
   enabled: boolean
+  maxRows: number
+}
+
+export type VimWhichKeyOptions = {
+  enabled?: boolean
+  maxRows?: number
 }
 
 export type VimListContinuation = {
@@ -54,7 +60,7 @@ export type VimOptions = {
   cursorStyles?: Partial<Record<VimMode, VimCursorStyle>>
   inputSource?: VimInputSource
   inline?: VimInline
-  whichKey?: VimWhichKey
+  whichKey?: VimWhichKeyOptions
   listContinuation?: VimListContinuation
   completionScroll?: VimCompletionScroll
   autoPairs?: VimAutoPairs
@@ -87,7 +93,7 @@ const DEFAULT_CURSOR_STYLES: Record<VimMode, VimCursorStyle> = {
   "visual-block": { style: "block", blinking: true },
 }
 
-const DEFAULT_WHICH_KEY: VimWhichKey = { enabled: false }
+const DEFAULT_WHICH_KEY: VimWhichKey = { enabled: false, maxRows: 10 }
 
 const DEFAULT_LIST_CONTINUATION: VimListContinuation = { enabled: true }
 
@@ -113,7 +119,10 @@ export function createVimConfig(options: unknown): VimConfig {
     },
     inputSource: input.inputSource ?? DEFAULT_INPUT_SOURCE,
     inline: input.inline ?? DEFAULT_INLINE,
-    whichKey: input.whichKey ?? DEFAULT_WHICH_KEY,
+    whichKey: {
+      enabled: input.whichKey?.enabled ?? DEFAULT_WHICH_KEY.enabled,
+      maxRows: input.whichKey?.maxRows ?? DEFAULT_WHICH_KEY.maxRows,
+    },
     listContinuation: input.listContinuation ?? DEFAULT_LIST_CONTINUATION,
     completionScroll: input.completionScroll ?? DEFAULT_COMPLETION_SCROLL,
     autoPairs: input.autoPairs ?? DEFAULT_AUTO_PAIRS_CONFIG,
@@ -220,7 +229,10 @@ function readInline(input: unknown): VimInline | undefined {
 function readWhichKey(input: unknown): VimWhichKey | undefined {
   if (!input || typeof input !== "object") return undefined
   const source = input as Record<string, unknown>
-  return { enabled: source.enabled === true }
+  return {
+    enabled: source.enabled === true,
+    maxRows: readPositiveInteger(source.maxRows) ?? DEFAULT_WHICH_KEY.maxRows,
+  }
 }
 
 function readListContinuation(input: unknown): VimListContinuation | undefined {
@@ -243,6 +255,10 @@ function readString(input: unknown): string | undefined {
 
 function readNonNegative(input: unknown): number | undefined {
   return typeof input === "number" && Number.isFinite(input) && input >= 0 ? input : undefined
+}
+
+function readPositiveInteger(input: unknown): number | undefined {
+  return typeof input === "number" && Number.isInteger(input) && input >= 1 ? input : undefined
 }
 
 function isCursorStyle(value: unknown): value is VimCursorStyle["style"] {

@@ -31,7 +31,6 @@ export type WhichKeyTheme = {
   }
 }
 
-const MAX_ROWS = 10
 type HintPart = { text: string; emphasis: boolean }
 
 /** Key hints mirror the host footer: bright keys, muted actions. */
@@ -241,7 +240,7 @@ export function windowOffset(current: number, selected: number, visible: number,
 
 /** Option rows to show, reserving the separator and hint rows. */
 function popupLayout(input: WhichKeyPanelInput, count: number) {
-  return Math.max(1, Math.min(count, MAX_ROWS, input.renderer.height - 2))
+  return Math.max(1, Math.min(count, input.config.whichKey.maxRows, input.renderer.height - 2))
 }
 
 function render(
